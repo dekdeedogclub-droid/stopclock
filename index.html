@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dogclub Stop Clock — 5.55 วินาที</title>
+  <meta name="description" content="เกมกดหยุดเวลา 5.55 วินาที ธีม Dogclub Petshop กด Spacebar หรือ Enter เพื่อเริ่ม/หยุด" />
+  <style>
+    :root{
+      --bg:#FFF9F3;           /* โทนอุ่น */
+      --primary:#FF7E6B;      /* ส้มชมพู Dogclub */
+      --primary-dark:#E86B58;
+      --accent:#FFC857;       /* เหลืองน่ารัก */
+      --mint:#7BD8B0;
+      --brown:#6B4F4F;
+      --text:#2B2B2B;
+      --win:#3ECF8E;          /* ชนะ */
+      --mid:#4EA8DE;          /* กลาง */
+      --small:#999;           /* เล็ก */
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Helvetica, Arial, sans-serif;
+      color:var(--text); background:var(--bg);
+      /* ลายเท้าอุ้งน่ารัก ๆ */
+      background-image:
+        radial-gradient(circle at 20px 20px, #ffe7db 6px, transparent 6px),
+        radial-gradient(circle at 60px 60px, #ffe7db 6px, transparent 6px);
+      background-size:80px 80px;
+    }
+    .wrap{min-height:100%; display:grid; place-items:center; padding:24px;}
+    .card{
+      width:min(680px, 92vw);
+      background:white; border-radius:28px; box-shadow:0 10px 30px rgba(0,0,0,.08);
+      overflow:hidden; position:relative;
+    }
+    .header{
+      display:flex; align-items:center; gap:14px; padding:18px 22px; border-bottom:1px solid #f3e7df;
+      background:linear-gradient(180deg,#fff, #FFF5EE);
+    }
+    .logo{
+      width:40px; height:40px; border-radius:12px; background:var(--primary);
+      display:grid; place-items:center; color:white; font-weight:900;
+      box-shadow:inset 0 -4px 0 rgba(0,0,0,.08);
+    }
+    .title{font-weight:800; letter-spacing:.2px;}
+    .subtitle{color:#7a6f6b; font-size:.9rem;}
+
+    .timer{
+      display:grid; place-items:center; padding:32px 22px 22px;
+    }
+    .time{
+      font-variant-numeric: tabular-nums; font-weight:900; letter-spacing:1px;
+      font-size: clamp(56px, 10vw, 92px);
+      color:var(--brown);
+    }
+    .ms{font-size: clamp(16px, 2.6vw, 22px); color:#8f7f79; margin-top:4px}
+
+    .actions{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; padding:20px 22px 28px}
+    .btn{
+      appearance:none; border:0; border-radius:16px; padding:14px 18px; font-weight:800; cursor:pointer;
+      background:var(--primary); color:white; box-shadow:0 6px 0 var(--primary-dark);
+      transform:translateY(0); transition: transform .05s ease, box-shadow .05s ease, filter .15s ease;
+    }
+    .btn:active{ transform:translateY(4px); box-shadow:0 2px 0 var(--primary-dark); }
+    .btn.secondary{ background:#FFE3DB; color:#9b5b52; box-shadow:0 6px 0 #f3c5b9; }
+    .hint{ text-align:center; color:#8a7d77; font-size:.95rem; padding:0 20px 22px}
+    kbd{ background:#f3ece6; border-radius:8px; padding:2px 8px; box-shadow:inset 0 -2px 0 #e8ddd5; }
+
+    .badge{ position:absolute; top:16px; right:16px; font-size:.8rem; padding:6px 10px; border-radius:999px; font-weight:800; color:white;}
+    .badge.running{ background:var(--accent); }
+    .badge.idle{ background:#c9c9c9; }
+
+    .result{
+      text-align:center; padding:10px 20px 24px; font-weight:800; letter-spacing:.3px;
+    }
+    .result.big{ color:var(--win); }
+    .result.mid{ color:var(--mid); }
+    .result.small{ color:#8c8c8c; }
+
+    .footer{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 18px; border-top:1px solid #f3e7df; font-size:.9rem; color:#7c716d; background:#fffdfb}
+
+    /* confetti canvas */
+    #confetti{ position:absolute; inset:0; pointer-events:none; }
+
+    .vol{ display:flex; align-items:center; gap:10px; }
+    .vol input{ accent-color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="card">
+      <canvas id="confetti"></canvas>
+      <div class="header">
+        <div class="logo" title="Dogclub">🐾</div>
+        <div>
+          <div class="title">Dogclub Stop Clock</div>
+          <div class="subtitle">ภารกิจ: หยุดที่ <strong>5.55 วินาที</strong> — กด <kbd>Space</kbd> หรือ <kbd>Enter</kbd></div>
+        </div>
+        <div class="badge idle" id="status">IDLE</div>
+      </div>
+
+      <div class="timer">
+        <div class="time" id="time">0.00</div>
+        <div class="ms" id="tier">พร้อมเริ่ม… 🐶</div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="toggleBtn">เริ่ม (Space/Enter)</button>
+        <button class="btn secondary" id="resetBtn">รีเซ็ต</button>
+        <button class="btn secondary" id="fullBtn">เต็มจอ</button>
+      </div>
+
+      <div class="result" id="result"></div>
+
+      <div class="footer">
+        <div class="vol">
+          🔊 เสียง:
+          <input id="vol" type="range" min="0" max="1" step="0.01" value="0.7"/>
+        </div>
+        <div>
+          รางวัล: <span style="color:var(--win);font-weight:900">ใหญ่ = 5.55</span> · <span style="color:var(--mid);font-weight:900">กลาง = 5.53–5.54 & 5.56–5.58</span> · อื่นๆ = เล็ก
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Utilities =====
+    const $ = (sel)=>document.querySelector(sel);
+    const timeEl = $('#time');
+    const tierEl = $('#tier');
+    const resultEl = $('#result');
+    const statusEl = $('#status');
+    const toggleBtn = $('#toggleBtn');
+    const resetBtn = $('#resetBtn');
+    const fullBtn = $('#fullBtn');
+    const volEl = $('#vol');
+    const card = $('#card');
+
+    let running=false, startTs=0, rafId=null;
+
+    // Web Audio for sounds (no external files)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const actx = new AudioCtx();
+    let masterGain = actx.createGain();
+    masterGain.gain.value = parseFloat(volEl.value);
+    masterGain.connect(actx.destination);
+
+    function beep({freq=880, dur=0.12, type='sine', vol=0.3}){
+      const t0 = actx.currentTime;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(vol, t0+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+      osc.connect(g).connect(masterGain);
+      osc.start(t0); osc.stop(t0+dur+0.02);
+    }
+
+    function fanfareBig(){
+      // ง่าย ๆ: คอร์ดไล่โน้ต
+      [523,659,784,988].forEach((f,i)=>setTimeout(()=>beep({freq:f, dur:0.15, type:'triangle', vol:0.35}), i*120));
+    }
+    function chimeMid(){ [740,660].forEach((f,i)=>setTimeout(()=>beep({freq:f, dur:0.12, type:'square', vol:0.25}), i*100)); }
+    function popSmall(){ beep({freq:420, dur:0.08, type:'sine', vol:0.2}); }
+
+    volEl.addEventListener('input', ()=>{ masterGain.gain.value = parseFloat(volEl.value); });
+
+    // ===== Timer loop =====
+    function fmt(sec){ return sec.toFixed(2); }
+    function tick(){
+      const elapsed = (performance.now() - startTs)/1000;
+      timeEl.textContent = fmt(elapsed);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function start(){
+      if (running) return;
+      if (actx.state === 'suspended') actx.resume();
+      running = true; startTs = performance.now();
+      statusEl.classList.remove('idle'); statusEl.classList.add('running'); statusEl.textContent='RUNNING';
+      resultEl.textContent=''; tierEl.textContent='ไปกันเล้ย! 🐾';
+      toggleBtn.textContent='หยุด';
+      beep({freq:540, dur:0.09, type:'square', vol:0.25});
+      tick();
+    }
+
+    function classify(seconds){
+      const v = Math.round(seconds*100)/100;  // ปัดเป็นทศนิยม 2 ตำแหน่ง
+      if (v === 5.55) return 'big';
+      if ((v>=5.53 && v<=5.54) || (v>=5.56 && v<=5.58)) return 'mid';
+      return 'small';
+    }
+
+    // Confetti — minimal, no lib
+    const canvas = document.getElementById('confetti');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = []; let confettiRAF=null;
+
+    function resizeCanvas(){ canvas.width = card.clientWidth; canvas.height = card.clientHeight; }
+    new ResizeObserver(resizeCanvas).observe(card);
+
+    function makeConfetti(n=120){
+      confettiPieces = Array.from({length:n}, ()=>({
+        x: Math.random()*canvas.width,
+        y: -10 - Math.random()*canvas.height*0.3,
+        r: 3+Math.random()*5,
+        vx: -1+Math.random()*2,
+        vy: 2+Math.random()*3,
+        rot: Math.random()*Math.PI,
+        vr: -0.1+Math.random()*0.2
+      }));
+    }
+    function drawConfetti(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      confettiPieces.forEach(p=>{
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr; if(p.y>canvas.height+20) p.y=-10;
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = ['#FF7E6B','#FFC857','#7BD8B0','#4EA8DE','#F7A9A8'][Math.floor(Math.random()*5)];
+        ctx.fillRect(-p.r, -p.r, p.r*2, p.r*2);
+        ctx.restore();
+      });
+      confettiRAF = requestAnimationFrame(drawConfetti);
+    }
+    function celebrate(){ cancelAnimationFrame(confettiRAF); makeConfetti(160); drawConfetti(); setTimeout(()=>{ cancelAnimationFrame(confettiRAF); ctx.clearRect(0,0,canvas.width,canvas.height); }, 2400); }
+
+    function stop(){
+      if (!running) return;
+      running=false; cancelAnimationFrame(rafId);
+      const elapsed = (performance.now() - startTs)/1000;
+      const v2 = Math.round(elapsed*100)/100;
+      timeEl.textContent = fmt(elapsed);
+      statusEl.classList.remove('running'); statusEl.classList.add('idle'); statusEl.textContent='IDLE';
+      toggleBtn.textContent='เริ่ม (Space/Enter)';
+
+      const tier = classify(elapsed);
+      if (tier==='big'){
+        resultEl.className='result big';
+        resultEl.textContent=`🎉 สุดยอด! ตรงเป๊ะ ${v2.toFixed(2)} วินาที — รางวัลใหญ่!`;
+        tierEl.textContent='BIG PRIZE! ✨';
+        fanfareBig(); celebrate();
+      } else if (tier==='mid'){
+        resultEl.className='result mid';
+        resultEl.textContent=`ใกล้มาก! ${v2.toFixed(2)} วินาที — รางวัลกลาง 🐾`;
+        tierEl.textContent='เกือบได้แล้ว!';
+        chimeMid();
+      } else {
+        resultEl.className='result small';
+        resultEl.textContent=`${v2.toFixed(2)} วินาที — รางวัลเล็ก ลองใหม่อีกครั้งนะ 🐶`;
+        tierEl.textContent='สู้ต่อ!';
+        popSmall();
+      }
+    }
+
+    function reset(){
+      running=false; cancelAnimationFrame(rafId);
+      timeEl.textContent='0.00'; tierEl.textContent='พร้อมเริ่ม… 🐶';
+      resultEl.textContent=''; statusEl.classList.remove('running'); statusEl.classList.add('idle'); statusEl.textContent='IDLE';
+      toggleBtn.textContent='เริ่ม (Space/Enter)';
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+    }
+
+    // Controls
+    toggleBtn.addEventListener('click', ()=> running ? stop() : start());
+    resetBtn.addEventListener('click', reset);
+    fullBtn.addEventListener('click', ()=>{
+      const el = card; if (!document.fullscreenElement){ el.requestFullscreen?.(); } else { document.exitFullscreen?.(); }
+    });
+
+    window.addEventListener('keydown', (e)=>{
+      if (e.code==='Space' || e.code==='Enter') { e.preventDefault(); running?stop():start(); }
+      if (e.code==='KeyR') reset();
+      if (e.code==='KeyF') fullBtn.click();
+    }, {passive:false});
+
+    // Init
+    resizeCanvas();
+  </script>
+</body>
+</html>
